@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>To-Do List</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Georgia, serif;
+      background: var(--bg);
+      color: var(--text);
+      transition: background 0.3s, color 0.3s;
+    }
+
+    :root {
+      --bg: #66ccff;
+      --text: #000000;
+      --item-bg: #f0f0f0;
+      --progress-bar: #000066;
+    }
+
+    body.dark {
+      --bg: #6600ff;
+      --text: #ffffff;
+      --item-bg: #333333;
+      --progress-bar: #000066;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 20px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 12px;
+    }
+
+    h1, h2 {
+      text-align: center;
+    }
+
+    .form-section {
+      border: 2px dashed var(--text);
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+
+    .form-section h3 {
+      text-align: center;
+      margin-bottom: 15px;
+    }
+
+    form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    input[type="text"], input[type="date"] {
+      flex: 1 1 45%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 16px;
+      font-family: Georgia, serif;
+    }
+
+    button[type="submit"], .theme-toggle {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 4px;
+      background: var(--progress-bar);
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      font-family: Georgia, serif;
+    }
+
+    button[type="submit"]:hover, .theme-toggle:hover {
+      filter: brightness(85%);
+    }
+
+    .sortable-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .sortable-list li {
+      background: var(--item-bg);
+      margin-bottom: 10px;
+      padding: 10px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: move;
+    }
+
+    li.completed {
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
+
+    .actions {
+      display: flex;
+      gap: 5px;
+    }
+
+    button.complete, button.delete, button.priority {
+      padding: 4px 8px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      font-family: Georgia, serif;
+    }
+
+    button.complete {
+      background: #28a745;
+      color: white;
+    }
+
+    button.delete {
+      background: #dc3545;
+      color: white;
+    }
+
+    button.priority {
+      background: #ffc107;
+      color: black;
+    }
+
+    .progress-container {
+      margin-bottom: 20px;
+    }
+
+    progress {
+      width: 100%;
+      height: 20px;
+      appearance: none;
+    }
+
+    progress::-webkit-progress-bar {
+      background-color: #e6e6e6;
+      border-radius: 10px;
+    }
+
+    progress::-webkit-progress-value {
+      background-color: var(--progress-bar);
+      border-radius: 10px;
+    }
+
+    .theme-toggle {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      font-size: 20px;
+      background: none;
+      border: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <button class="theme-toggle">🌙</button>
+    <h1>To-Do List</h1>
+
+    <div class="form-section">
+      <h3>➕ Add a New Task</h3>
+      <form id="task-form">
+        <input type="text" id="task-input" placeholder="Task name..." required />
+        <input type="date" id="due-date" required />
+        <button type="submit">Add</button>
+      </form>
+    </div>
+
+    <div class="progress-container">
+      <label>Progress</label>
+      <progress id="progress-bar" max="100" value="0"></progress>
+    </div>
+
+    <h2>⭐ Priority Tasks</h2>
+    <ul id="priority-list" class="sortable-list"></ul>
+
+    <h2>📋 All Tasks</h2>
+    <ul id="task-list" class="sortable-list"></ul>
+  </div>
+
+  <script>
+    const taskForm = document.getElementById("task-form");
+    const taskInput = document.getElementById("task-input");
+    const dueDateInput = document.getElementById("due-date");
+    const taskList = document.getElementById("task-list");
+    const priorityList = document.getElementById("priority-list");
+    const progressBar = document.getElementById("progress-bar");
+    const themeToggle = document.querySelector(".theme-toggle");
+
+    // Toggle Light/Dark Mode
+    themeToggle.addEventListener("click", () => {
+      document.body.classList.toggle("dark");
+      themeToggle.textContent = document.body.classList.contains("dark") ? "☀️" : "🌙";
+    });
+
+    // Add Task
+    taskForm.addEventListener("submit", e => {
+      e.preventDefault();
+      const taskText = taskInput.value.trim();
+      const dueDate = dueDateInput.value;
+      if (taskText && dueDate) {
+        addTask(taskText, dueDate);
+        taskInput.value = "";
+        dueDateInput.value = "";
+      }
+      updateProgress();
+    });
+
+    function addTask(text, dueDate, isPriority = false, isCompleted = false) {
+      const li = document.createElement("li");
+      li.innerHTML = `
+        <span>${text} <small>(Due: ${dueDate})</small></span>
+        <div class="actions">
+          <button class="complete">✔️</button>
+          <button class="priority">⭐</button>
+          <button class="delete">🗑️</button>
+        </div>
+      `;
+      if (isCompleted) li.classList.add("completed");
+
+      li.querySelector(".complete").onclick = () => {
+        li.classList.toggle("completed");
+        updateProgress();
+      };
+      li.querySelector(".delete").onclick = () => {
+        li.remove();
+        updateProgress();
+      };
+      li.querySelector(".priority").onclick = () => {
+        if (priorityList.contains(li)) {
+          taskList.appendChild(li);
+        } else {
+          priorityList.appendChild(li);
+        }
+      };
+
+      if (isPriority) {
+        priorityList.appendChild(li);
+      } else {
+        taskList.appendChild(li);
+      }
+    }
+
+    // Progress Bar
+    function updateProgress() {
+      const allTasks = [...taskList.children, ...priorityList.children];
+      const completedTasks = allTasks.filter(li => li.classList.contains("completed"));
+      const percent = allTasks.length ? (completedTasks.length / allTasks.length) * 100 : 0;
+      progressBar.value = percent;
+    }
+
+    // Drag & Drop
+    function makeSortable(ul) {
+      let draggingEl;
+      ul.addEventListener("dragstart", e => {
+        draggingEl = e.target;
+        e.dataTransfer.effectAllowed = "move";
+      });
+
+      ul.addEventListener("dragover", e => {
+        e.preventDefault();
+        const afterEl = [...ul.children].find(child => {
+          return e.clientY < child.getBoundingClientRect().top + child.offsetHeight / 2;
+        });
+        if (afterEl) {
+          ul.insertBefore(draggingEl, afterEl);
+        } else {
+          ul.appendChild(draggingEl);
+        }
+      });
+
+      ul.addEventListener("dragend", updateProgress);
+    }
+
+    document.querySelectorAll(".sortable-list").forEach(ul => {
+      ul.addEventListener("dragstart", e => {
+        if (e.target.tagName === "LI") {
+          e.target.setAttribute("draggable", true);
+        }
+      });
+      makeSortable(ul);
+    });
+  </script>
+</body>
+</html>
